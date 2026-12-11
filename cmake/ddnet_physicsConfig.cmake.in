@@ -1,0 +1,9 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+# TODO: depend on https://github.com/Teero888/ddnet_maploader
+# find_dependency(ddnet_maploader)
+
+include("${CMAKE_CURRENT_LIST_DIR}/ddnet_physicsTargets.cmake")
+
+check_required_components(ddnet_physics)

@@ -1,5 +1,7 @@
 cmake_minimum_required(VERSION 3.15)
-project(ddnet_physics C)
+project(ddnet_physics
+  VERSION 0.1.0
+  LANGUAGES C)
 
 option(DDNET_PHYSICS_BUILD_TESTS "Build the tests and the oracle comparison tool" ON)
 option(DDNET_PHYSICS_BUILD_EXAMPLES "Build the examples" ON)
@@ -16,7 +18,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(DDNET_PHYSICS_TARGET ddnet_physics CACHE STRING "Name of the library target")
 set(lib ${DDNET_PHYSICS_TARGET})
 
-if(NOT TARGET ddnet_map_loader)
+if(NOT TARGET ddnet_maploader)
   add_subdirectory(libs/ddnet_maploader EXCLUDE_FROM_ALL)
 endif()
 
@@ -42,6 +44,26 @@ set(DDNET_PHYSICS_COMMON
   src/common/config.c
   src/common/console.c
   src/common/tuning.c)
+
+set(DDNET_PHYSICS_PUBLIC_HEADERS
+  include/ddnet_physics/unique_optimized/world.h
+  include/ddnet_physics/unique_optimized/collision.h
+  include/ddnet_physics/ddnet_physics.h
+  include/ddnet_physics/vmath.h
+  include/ddnet_physics/world.h
+  include/ddnet_physics/backend.h
+  include/ddnet_physics/events.h
+  include/ddnet_physics/tuning_params.h
+  include/ddnet_physics/types.h
+  include/ddnet_physics/ddnet_optimized/world.h
+  include/ddnet_physics/ddnet_optimized/collision.h
+  include/ddnet_physics/ddnet_reference/world.h
+  include/ddnet_physics/ddnet_reference/collision.h
+  include/ddnet_physics/unique_reference/world.h
+  include/ddnet_physics/unique_reference/collision.h
+  include/ddnet_physics/tuning.h
+  include/ddnet_physics/collision.h
+  include/ddnet_physics/config.h)
 
 if(DDNET_PHYSICS_BACKEND STREQUAL "ddnet_reference")
   set(DDNET_PHYSICS_BACKEND_SOURCES
@@ -113,7 +135,7 @@ option(DDNET_PHYSICS_SHARED "Build a shared library" OFF)
 if(DDNET_PHYSICS_SHARED)
   add_library(${lib} SHARED ${DDNET_PHYSICS_COMMON} ${DDNET_PHYSICS_BACKEND_SOURCES})
   set_target_properties(${lib} PROPERTIES POSITION_INDEPENDENT_CODE ON)
-  set_target_properties(ddnet_map_loader PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  set_target_properties(ddnet_maploader PROPERTIES POSITION_INDEPENDENT_CODE ON)
   if(NOT WIN32 AND NOT APPLE)
     file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/ddnet_physics.map" "{ global: ddnet_*; local: *; };\n")
     target_link_options(${lib} PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_BINARY_DIR}/ddnet_physics.map")
@@ -164,7 +186,7 @@ target_include_directories(${lib} PUBLIC
   $<INSTALL_INTERFACE:include>)
 target_compile_definitions(${lib} PUBLIC
   ${DDNET_PHYSICS_BACKEND_DEFINITION} ${DDNET_PHYSICS_EVENTS_DEFINITION})
-target_link_libraries(${lib} PUBLIC ddnet_map_loader PRIVATE ${lib}_options m)
+target_link_libraries(${lib} PUBLIC ddnet_maploader PRIVATE ${lib}_options m)
 set_target_properties(${lib} PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
 
 # Profile guided optimization. It changes how the code is laid out and what is
@@ -204,3 +226,59 @@ endif()
 if(DDNET_PHYSICS_BUILD_EXAMPLES AND lib STREQUAL "ddnet_physics")
   add_subdirectory(examples)
 endif()
+
+###################################################
+# install
+###################################################
+
+install(TARGETS ddnet_physics
+  EXPORT   ddnet_physicsTargets
+  LIBRARY  DESTINATION ${CMAKE_INSTALL_LIBDIR}
+  ARCHIVE  DESTINATION ${CMAKE_INSTALL_LIBDIR}
+  RUNTIME  DESTINATION ${CMAKE_INSTALL_BINDIR}
+  INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+)
+
+install(FILES ${DDNET_PHYSICS_PUBLIC_HEADERS}
+  DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/ddnet_physics)
+
+###################################################
+# export / package config
+###################################################
+
+set(DDNET_PHYSICS_CMAKE_DIR ${CMAKE_INSTALL_LIBDIR}/cmake/ddnet_physics)
+
+install(EXPORT ddnet_physicsTargets
+  FILE        ddnet_physicsTargets.cmake
+  NAMESPACE   ddnet_physics::
+  DESTINATION ${DDNET_PHYSICS_CMAKE_DIR}
+)
+
+include(CMakePackageConfigHelpers)
+
+configure_package_config_file(
+  ${CMAKE_CURRENT_SOURCE_DIR}/cmake/ddnet_physicsConfig.cmake.in
+  ${CMAKE_CURRENT_BINARY_DIR}/ddnet_physicsConfig.cmake
+  INSTALL_DESTINATION ${DDNET_PHYSICS_CMAKE_DIR}
+)
+
+write_basic_package_version_file(
+  ${CMAKE_CURRENT_BINARY_DIR}/ddnet_physicsConfigVersion.cmake
+  VERSION       ${PROJECT_VERSION}
+  COMPATIBILITY SameMajorVersion
+)
+
+install(FILES
+  ${CMAKE_CURRENT_BINARY_DIR}/ddnet_physicsConfig.cmake
+  ${CMAKE_CURRENT_BINARY_DIR}/ddnet_physicsConfigVersion.cmake
+  DESTINATION ${DDNET_PHYSICS_CMAKE_DIR}
+)
+
+###################################################
+# uninstall
+###################################################
+
+configure_file(cmake/cmake_uninstall.cmake.in cmake_uninstall.cmake IMMEDIATE @ONLY)
+
+add_custom_target(uninstall
+  COMMAND ${CMAKE_COMMAND} -P "${CMAKE_CURRENT_BINARY_DIR}/cmake_uninstall.cmake")
